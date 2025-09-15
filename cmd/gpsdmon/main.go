@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -24,6 +25,15 @@ func main() {
 		os.Exit(1)
 	} else {
 		var err error = nil
+		if os.Getenv("MIN_MODE") != "" {
+			var mm int
+			mm, err = strconv.Atoi(os.Getenv("MIN_MODE"))
+			if err == nil {
+				minMode = gpsd.Mode(mm)
+			} else {
+				err = nil
+			}
+		}
 		if len(os.Args) < 4 {
 			interval, err = time.ParseDuration(os.Args[2])
 			if err != nil {
@@ -58,6 +68,7 @@ func getGPSDSession() (ses *gpsd.Session) {
 var f *os.File = nil
 var sigs chan os.Signal = nil
 var mtx = &sync.Mutex{}
+var minMode = gpsd.NoValueSeen
 
 func exec() {
 	var err error
@@ -111,26 +122,40 @@ func tpvFilter(r interface{}) {
 	report := r.(*gpsd.TPVReport)
 	mtx.Lock()
 	defer mtx.Unlock()
+	if report.Mode < minMode {
+		if os.Getenv("DEBUG") == "1" {
+			log.Println("I", interval, report, minMode)
+		}
+		return
+	}
 	var err error = nil
 	if interval == 0 {
 		err = gpsdstruct.SerializeTPV(report, f)
-		//log.Println(interval, err)
+		if os.Getenv("DEBUG") == "1" {
+			log.Println(interval, report, err)
+		}
 	} else if lastSave.IsZero() || (report.Time.Sub(lastSave).Milliseconds() == interval.Milliseconds()) {
 		lastSave = report.Time
 		lastReport = nil
 		err = gpsdstruct.SerializeTPV(report, f)
-		//log.Println("A", interval, err, lastSave, lastReport)
+		if os.Getenv("DEBUG") == "1" {
+			log.Println("A", interval, report, err, lastSave, lastReport)
+		}
 	} else if report.Time.Sub(lastSave).Milliseconds() > interval.Milliseconds() {
 		lastSave = lastReport.Time
 		err = gpsdstruct.SerializeTPV(lastReport, f)
 		lastReport = report
-		//log.Println("B", interval, err, lastSave, lastReport)
+		if os.Getenv("DEBUG") == "1" {
+			log.Println("C", interval, report, err, lastSave, lastReport)
+		}
 	} else {
 		lastReport = report
-		//log.Println("C", interval, err, lastSave, lastReport)
+		if os.Getenv("DEBUG") == "1" {
+			log.Println("W", interval, report, err, lastSave, lastReport)
+		}
 	}
 	if err != nil {
-		//log.Println(err)
+		log.Println(err)
 		sigs <- os.Interrupt
 	}
 }
