@@ -34,7 +34,7 @@ func main() {
 				err = nil
 			}
 		}
-		if len(os.Args) < 4 {
+		if len(os.Args) > 2 {
 			interval, err = time.ParseDuration(os.Args[2])
 			if err != nil {
 				log.Fatal(err)
@@ -92,6 +92,7 @@ func exec() {
 		log.Fatal(err)
 	}
 	if (fi.Size() % gpsdstruct.TPVEntrySize) != 0 {
+		log.Println("Fixing Broken Trailing Entry")
 		_, err = f.Write(make([]byte, gpsdstruct.TPVEntrySize-(fi.Size()%gpsdstruct.TPVEntrySize)))
 	}
 	if err != nil {
