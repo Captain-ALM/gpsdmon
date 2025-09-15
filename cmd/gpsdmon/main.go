@@ -21,7 +21,7 @@ var (
 func main() {
 	log.Printf("gpsdmon #%s (%s) : (C) Captain ALM 2025 : BSD 3-Clause License\n", buildVersion, buildDate)
 	if len(os.Args) < 2 {
-		fmt.Println("\nUsage:\ngpsdmon <store path> [interval duration] [endpoint]")
+		fmt.Println("\nUsage:\ngpsdmon <store path|-> [interval duration] [endpoint]")
 		os.Exit(1)
 	} else {
 		var err error = nil
@@ -52,7 +52,7 @@ func getGPSDSession() (ses *gpsd.Session) {
 	if len(os.Args) > 3 {
 		ses, err = gpsd.Dial(os.Args[3])
 		if err != nil {
-			fmt.Println(fmt.Sprintln(err))
+			log.Println(err)
 		}
 	}
 	if err != nil || len(os.Args) < 4 {
@@ -72,7 +72,11 @@ var minMode = gpsd.NoValueSeen
 
 func exec() {
 	var err error
-	f, err = os.OpenFile(os.Args[1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if os.Args[1] == "-" {
+		f = os.Stdout
+	} else {
+		f, err = os.OpenFile(os.Args[1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	}
 	if err != nil {
 		log.Fatal(err)
 	}

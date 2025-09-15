@@ -20,7 +20,7 @@ var (
 func main() {
 	if len(os.Args) < 2 {
 		log.Printf("gpsdcat #%s (%s) : (C) Captain ALM 2025 : BSD 3-Clause License\n", buildVersion, buildDate)
-		fmt.Println("\nUsage:\ngpsdcat <store path> [start index inclusive|start date-time inclusive] [end index exclusive|end date-time exclusive]")
+		fmt.Println("\nUsage:\ngpsdcat <store path|-> [start index inclusive|start date-time inclusive] [end index exclusive|end date-time exclusive]")
 		os.Exit(1)
 	} else {
 		var err error
@@ -54,7 +54,12 @@ func main() {
 				end = t.UnixMilli()
 			}
 		}
-		f, err := os.Open(os.Args[1])
+		var f *os.File
+		if os.Args[1] == "-" {
+			f = os.Stdin
+		} else {
+			f, err = os.Open(os.Args[1])
+		}
 		if err != nil {
 			fmt.Println("[\"", err, "\"]")
 			os.Exit(1)
@@ -74,7 +79,7 @@ func main() {
 			cidx = start
 		}
 		if !startTime && !endTime && end < start && end > 0 {
-			fmt.Println("\"Start Time < End Time\"]")
+			fmt.Println("\"Start Index < End Index\"]")
 			os.Exit(1)
 		}
 		var entry *gpsd.TPVReport
