@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 	"github.com/stratoberry/go-gpsd"
-	"gpsdmon/gpsdstruct"
+	"golang.captainalm.com/gpsdmon/gpsdstruct"
 	"log"
 	"os"
 	"os/signal"
