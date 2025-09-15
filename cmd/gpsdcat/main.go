@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/stratoberry/go-gpsd"
 	"golang.captainalm.com/gpsdmon/gpsdstruct"
+	"io"
 	"log"
 	"os"
 	"strconv"
@@ -19,7 +20,7 @@ var (
 func main() {
 	if len(os.Args) < 2 {
 		log.Printf("gpsdcat #%s (%s) : (C) Captain ALM 2025 : BSD 3-Clause License\n", buildVersion, buildDate)
-		fmt.Println("\n\nUsage:\ngpsdcat <store path> [start index inclusive|start date-time inclusive] [end index exclusive|end date-time exclusive]")
+		fmt.Println("\nUsage:\ngpsdcat <store path> [start index inclusive|start date-time inclusive] [end index exclusive|end date-time exclusive]")
 		os.Exit(1)
 	} else {
 		var err error
@@ -33,7 +34,8 @@ func main() {
 				var t time.Time
 				t, err = time.Parse(time.RFC3339, os.Args[2])
 				if err != nil {
-					log.Fatal("[\"", err, "\"]")
+					fmt.Println("[\"", err, "\"]")
+					os.Exit(1)
 				}
 				startTime = true
 				start = t.UnixMilli()
@@ -45,7 +47,8 @@ func main() {
 				var t time.Time
 				t, err = time.Parse(time.RFC3339, os.Args[3])
 				if err != nil {
-					log.Fatal("[\"", err, "\"]")
+					fmt.Println("[\"", err, "\"]")
+					os.Exit(1)
 				}
 				endTime = true
 				end = t.UnixMilli()
@@ -53,43 +56,48 @@ func main() {
 		}
 		f, err := os.Open(os.Args[1])
 		if err != nil {
-			log.Fatal("[\"", err, "\"]")
+			fmt.Println("[\"", err, "\"]")
+			os.Exit(1)
 		}
 		defer func() { _ = f.Close() }()
-		log.Println("[")
+		fmt.Println("[")
 		var cidx int64 = 0
 		if start > 0 && !startTime {
 			off, err := f.Seek(start*gpsdstruct.TPVEntrySize, 0)
 			if err != nil {
-				log.Fatal("\"", err, "\"]")
+				fmt.Println("\"", err, "\"]")
+				os.Exit(1)
 			} else if off != start*gpsdstruct.TPVEntrySize {
-				log.Fatal("\"Seek Target Not Reached\"]")
+				fmt.Println("\"Seek Target Not Reached\"]")
+				os.Exit(1)
 			}
 			cidx = start
 		}
 		if !startTime && !endTime && end < start && end > 0 {
-			log.Fatal("\"Start Time < End Time\"]")
+			fmt.Println("\"Start Time < End Time\"]")
+			os.Exit(1)
 		}
 		var entry *gpsd.TPVReport
 		var jencoder = json.NewEncoder(os.Stdout)
 		for err == nil && ((end > 0 && !endTime && cidx < end) || end == 0) {
 			entry, err = gpsdstruct.DeserializeTPV(f)
 			if err == nil {
-				if startTime && entry.Time.UnixMilli() < start {
-					continue
-				}
 				if endTime && entry.Time.UnixMilli() >= end {
 					break
 				}
+				if startTime && entry.Time.UnixMilli() < start {
+					continue
+				}
 				err = jencoder.Encode(entry)
-				log.Println(",")
+				fmt.Println(",")
 				cidx++
 			}
 		}
-		if err != nil {
-			log.Fatal("\"", err, "\"]")
+		if err != nil && err != io.EOF {
+			fmt.Println("\"", err, "\"]")
+			os.Exit(1)
 		}
-		log.Println("{}]")
+		fmt.Println("{}]")
 		os.Exit(0)
 	}
 }

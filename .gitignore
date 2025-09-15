@@ -19,3 +19,9 @@ cnf/
 cnf
 cnf_/
 cnf_
+
+### IntelliJ IDEA ###
+# Default ignored files
+/shelf/
+/workspace.xml
+.idea/discord.xml

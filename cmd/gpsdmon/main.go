@@ -20,11 +20,11 @@ var (
 func main() {
 	log.Printf("gpsdmon #%s (%s) : (C) Captain ALM 2025 : BSD 3-Clause License\n", buildVersion, buildDate)
 	if len(os.Args) < 2 {
-		fmt.Println("\n\nUsage:\ngpsdmon <store path> [interval duration] [endpoint]")
+		fmt.Println("\nUsage:\ngpsdmon <store path> [interval duration] [endpoint]")
 		os.Exit(1)
 	} else {
 		var err error = nil
-		if len(os.Args) < 3 {
+		if len(os.Args) < 4 {
 			interval, err = time.ParseDuration(os.Args[2])
 			if err != nil {
 				log.Fatal(err)
@@ -45,7 +45,7 @@ func getGPSDSession() (ses *gpsd.Session) {
 			fmt.Println(fmt.Sprintln(err))
 		}
 	}
-	if err != nil {
+	if err != nil || len(os.Args) < 4 {
 		ses, err = gpsd.Dial(gpsd.DefaultAddress)
 		if err != nil {
 			log.Fatal(err)
@@ -114,19 +114,23 @@ func tpvFilter(r interface{}) {
 	var err error = nil
 	if interval == 0 {
 		err = gpsdstruct.SerializeTPV(report, f)
+		//log.Println(interval, err)
 	} else if lastSave.IsZero() || (report.Time.Sub(lastSave).Milliseconds() == interval.Milliseconds()) {
 		lastSave = report.Time
 		lastReport = nil
 		err = gpsdstruct.SerializeTPV(report, f)
+		//log.Println("A", interval, err, lastSave, lastReport)
 	} else if report.Time.Sub(lastSave).Milliseconds() > interval.Milliseconds() {
 		lastSave = lastReport.Time
 		err = gpsdstruct.SerializeTPV(lastReport, f)
 		lastReport = report
+		//log.Println("B", interval, err, lastSave, lastReport)
 	} else {
 		lastReport = report
+		//log.Println("C", interval, err, lastSave, lastReport)
 	}
 	if err != nil {
-		log.Println(err)
+		//log.Println(err)
 		sigs <- os.Interrupt
 	}
 }
