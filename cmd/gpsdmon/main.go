@@ -1,0 +1,132 @@
+package main
+
+import (
+	"fmt"
+	"github.com/stratoberry/go-gpsd"
+	"gpsdmon/gpsdstruct"
+	"log"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+)
+
+var (
+	buildVersion = "develop"
+	buildDate    = ""
+)
+
+func main() {
+	log.Printf("gpsdmon #%s (%s) : (C) Captain ALM 2025 : BSD 3-Clause License\n", buildVersion, buildDate)
+	if len(os.Args) < 2 {
+		fmt.Println("\n\nUsage:\ngpsdmon <store path> [interval duration] [endpoint]")
+		os.Exit(1)
+	} else {
+		var err error = nil
+		if len(os.Args) < 3 {
+			interval, err = time.ParseDuration(os.Args[2])
+			if err != nil {
+				log.Fatal(err)
+			}
+		} else {
+			interval = 0
+		}
+		exec()
+		os.Exit(0)
+	}
+}
+
+func getGPSDSession() (ses *gpsd.Session) {
+	var err error
+	if len(os.Args) > 3 {
+		ses, err = gpsd.Dial(os.Args[3])
+		if err != nil {
+			fmt.Println(fmt.Sprintln(err))
+		}
+	}
+	if err != nil {
+		ses, err = gpsd.Dial(gpsd.DefaultAddress)
+		if err != nil {
+			log.Fatal(err)
+			return nil
+		}
+	}
+	return ses
+}
+
+var f *os.File = nil
+var sigs chan os.Signal = nil
+var mtx = &sync.Mutex{}
+
+func exec() {
+	var err error
+	f, err = os.OpenFile(os.Args[1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer func() {
+		log.Println("CLosing store file...")
+		if err := f.Close(); err != nil {
+			log.Fatal(err)
+		}
+	}()
+	var fi os.FileInfo
+	fi, err = f.Stat()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if (fi.Size() % gpsdstruct.TPVEntrySize) != 0 {
+		_, err = f.Write(make([]byte, gpsdstruct.TPVEntrySize-(fi.Size()%gpsdstruct.TPVEntrySize)))
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	ses := getGPSDSession()
+	if ses != nil {
+		sigs = make(chan os.Signal, 1)
+		ses.AddFilter("TPV", tpvFilter)
+		signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+		go func() {
+			<-sigs
+			log.Println("Shutting down...")
+			err := ses.Close()
+			if err != nil {
+				log.Fatal(err)
+			}
+		}()
+		<-ses.Watch()
+		mtx.Lock() // Make sure running filter saves data if any
+		defer mtx.Unlock()
+	} else {
+		log.Fatal("Could not connect to GPSD Session.")
+	}
+}
+
+var lastSave = time.Time{}
+var interval = time.Duration(0)
+var lastReport *gpsd.TPVReport = nil
+
+func tpvFilter(r interface{}) {
+	report := r.(*gpsd.TPVReport)
+	mtx.Lock()
+	defer mtx.Unlock()
+	var err error = nil
+	if interval == 0 {
+		err = gpsdstruct.SerializeTPV(report, f)
+	} else if lastSave.IsZero() || (report.Time.Sub(lastSave).Milliseconds() == interval.Milliseconds()) {
+		lastSave = report.Time
+		lastReport = nil
+		err = gpsdstruct.SerializeTPV(report, f)
+	} else if report.Time.Sub(lastSave).Milliseconds() > interval.Milliseconds() {
+		lastSave = lastReport.Time
+		err = gpsdstruct.SerializeTPV(lastReport, f)
+		lastReport = report
+	} else {
+		lastReport = report
+	}
+	if err != nil {
+		log.Println(err)
+		sigs <- os.Interrupt
+	}
+}
