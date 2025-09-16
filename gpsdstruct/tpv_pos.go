@@ -87,7 +87,7 @@ func SerializeTPVPos(r *gpsd.TPVReport, writer io.Writer) error {
 
 // DeserializeTPVPos Deserializes the data fields, for position only and not speed or direction, of the gpsd.TPVReport but not the metadata fields such as Device
 func DeserializeTPVPos(reader io.Reader) (r *gpsd.TPVReport, err error) {
-	r = &gpsd.TPVReport{}
+	r = &gpsd.TPVReport{Class: "TPV"}
 	b := []byte{0}
 	_, err = io.ReadFull(reader, b)
 	if err != nil {
