@@ -82,7 +82,7 @@ func exec() {
 		log.Fatal(err)
 	}
 	defer func() {
-		log.Println("CLosing store file...")
+		log.Println("Closing store file...")
 		if err := f.Close(); err != nil {
 			log.Fatal(err)
 		}
