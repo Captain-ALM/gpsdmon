@@ -85,7 +85,7 @@ func main() {
 		}
 		var entry *gpsd.TPVReport
 		var jencoder = json.NewEncoder(os.Stdout)
-		for err == nil && ((end > 0 && !endTime && cidx < end) || end == 0) {
+		for err == nil && ((end > 0 && !endTime && cidx < end) || end == 0 || endTime) {
 			entry, err = gpsdstruct.DeserializeTPV(f)
 			if err == nil {
 				if endTime && entry.Time.UnixMilli() >= end {
