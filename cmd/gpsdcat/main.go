@@ -13,14 +13,15 @@ import (
 )
 
 var (
+	buildName    = ""
 	buildVersion = "develop"
 	buildDate    = ""
 )
 
 func main() {
 	if len(os.Args) < 2 {
-		log.Printf("gpsdcat #%s (%s) : (C) Captain ALM 2025 : BSD 3-Clause License\n", buildVersion, buildDate)
-		fmt.Println("\nUsage:\ngpsdcat <store path|-> [start index inclusive|start date-time inclusive] [end index exclusive|end date-time exclusive]")
+		log.Printf("%s #%s (%s) : (C) Captain ALM 2025 : BSD 3-Clause License\n", buildName, buildVersion, buildDate)
+		fmt.Println("\nUsage:\n" + buildName + " <store path|-> [start index inclusive|start date-time inclusive] [end index exclusive|end date-time exclusive]")
 		os.Exit(1)
 	} else {
 		var err error

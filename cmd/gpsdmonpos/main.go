@@ -1,0 +1,167 @@
+package main
+
+import (
+	"fmt"
+	"github.com/stratoberry/go-gpsd"
+	"golang.captainalm.com/gpsdmon/gpsdstruct"
+	"log"
+	"os"
+	"os/signal"
+	"strconv"
+	"sync"
+	"syscall"
+	"time"
+)
+
+var (
+	buildName    = ""
+	buildVersion = "develop"
+	buildDate    = ""
+)
+
+func main() {
+	log.Printf("%s #%s (%s) : (C) Captain ALM 2025 : BSD 3-Clause License\n", buildName, buildVersion, buildDate)
+	if len(os.Args) < 2 {
+		fmt.Println("\nUsage:\n" + buildName + " <store path|-> [interval duration] [endpoint]")
+		os.Exit(1)
+	} else {
+		var err error = nil
+		if os.Getenv("MIN_MODE") != "" {
+			var mm int
+			mm, err = strconv.Atoi(os.Getenv("MIN_MODE"))
+			if err == nil {
+				minMode = gpsd.Mode(mm)
+			} else {
+				err = nil
+			}
+		}
+		if len(os.Args) > 2 {
+			interval, err = time.ParseDuration(os.Args[2])
+			if err != nil {
+				log.Fatal(err)
+			}
+		} else {
+			interval = 0
+		}
+		exec()
+		os.Exit(0)
+	}
+}
+
+func getGPSDSession() (ses *gpsd.Session) {
+	var err error
+	if len(os.Args) > 3 {
+		ses, err = gpsd.Dial(os.Args[3])
+		if err != nil {
+			log.Println(err)
+		}
+	}
+	if err != nil || len(os.Args) < 4 {
+		ses, err = gpsd.Dial(gpsd.DefaultAddress)
+		if err != nil {
+			log.Fatal(err)
+			return nil
+		}
+	}
+	return ses
+}
+
+var f *os.File = nil
+var sigs chan os.Signal = nil
+var mtx = &sync.Mutex{}
+var minMode = gpsd.NoValueSeen
+
+func exec() {
+	var err error
+	if os.Args[1] == "-" {
+		f = os.Stdout
+	} else {
+		f, err = os.OpenFile(os.Args[1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer func() {
+		log.Println("CLosing store file...")
+		if err := f.Close(); err != nil {
+			log.Fatal(err)
+		}
+	}()
+	var fi os.FileInfo
+	fi, err = f.Stat()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if (fi.Size() % gpsdstruct.TPVPosEntrySize) != 0 {
+		log.Println("Fixing Broken Trailing Entry")
+		_, err = f.Write(make([]byte, gpsdstruct.TPVPosEntrySize-(fi.Size()%gpsdstruct.TPVPosEntrySize)))
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	ses := getGPSDSession()
+	if ses != nil {
+		sigs = make(chan os.Signal, 1)
+		ses.AddFilter("TPV", tpvFilter)
+		signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+		go func() {
+			<-sigs
+			log.Println("Shutting down...")
+			err := ses.Close()
+			if err != nil {
+				log.Fatal(err)
+			}
+		}()
+		<-ses.Watch()
+		mtx.Lock() // Make sure running filter saves data if any
+		defer mtx.Unlock()
+	} else {
+		log.Fatal("Could not connect to GPSD Session.")
+	}
+}
+
+var lastSave = time.Time{}
+var interval = time.Duration(0)
+var lastReport *gpsd.TPVReport = nil
+
+func tpvFilter(r interface{}) {
+	report := r.(*gpsd.TPVReport)
+	mtx.Lock()
+	defer mtx.Unlock()
+	if report.Mode < minMode {
+		if os.Getenv("DEBUG") == "1" {
+			log.Println("I", interval, report, minMode)
+		}
+		return
+	}
+	var err error = nil
+	if interval == 0 {
+		err = gpsdstruct.SerializeTPVPos(report, f)
+		if os.Getenv("DEBUG") == "1" {
+			log.Println(interval, report, err)
+		}
+	} else if lastSave.IsZero() || (report.Time.Sub(lastSave).Milliseconds() == interval.Milliseconds()) {
+		lastSave = report.Time
+		lastReport = nil
+		err = gpsdstruct.SerializeTPVPos(report, f)
+		if os.Getenv("DEBUG") == "1" {
+			log.Println("A", interval, report, err, lastSave, lastReport)
+		}
+	} else if report.Time.Sub(lastSave).Milliseconds() > interval.Milliseconds() {
+		lastSave = lastReport.Time
+		err = gpsdstruct.SerializeTPVPos(lastReport, f)
+		lastReport = report
+		if os.Getenv("DEBUG") == "1" {
+			log.Println("C", interval, report, err, lastSave, lastReport)
+		}
+	} else {
+		lastReport = report
+		if os.Getenv("DEBUG") == "1" {
+			log.Println("W", interval, report, err, lastSave, lastReport)
+		}
+	}
+	if err != nil {
+		log.Println(err)
+		sigs <- os.Interrupt
+	}
+}
