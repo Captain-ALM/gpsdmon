@@ -86,9 +86,11 @@ func main() {
 		tagIdx := os.Getenv("INDEX_TAG") == "1"
 		var entry *gpsd.TPVReport
 		var jencoder = json.NewEncoder(os.Stdout)
+		aidx := 0
 		for err == nil && ((end > 0 && !endTime && cidx < end) || end == 0 || endTime) {
 			entry, err = gpsdstruct.DeserializeTPV(f)
 			if err == nil {
+				aidx++
 				if endTime && entry.Time.UnixMilli() >= end {
 					break
 				}
@@ -96,7 +98,7 @@ func main() {
 					continue
 				}
 				if tagIdx {
-					entry.Tag = strconv.Itoa(int(cidx))
+					entry.Tag = strconv.Itoa(aidx - 1)
 				}
 				err = jencoder.Encode(entry)
 				fmt.Println(",")
