@@ -83,6 +83,7 @@ func main() {
 			fmt.Println("\"Start Index < End Index\"]")
 			os.Exit(1)
 		}
+		tagIdx := os.Getenv("INDEX_TAG") == "1"
 		var entry *gpsd.TPVReport
 		var jencoder = json.NewEncoder(os.Stdout)
 		for err == nil && ((end > 0 && !endTime && cidx < end) || end == 0 || endTime) {
@@ -93,6 +94,9 @@ func main() {
 				}
 				if startTime && entry.Time.UnixMilli() < start {
 					continue
+				}
+				if tagIdx {
+					entry.Tag = strconv.Itoa(int(cidx))
 				}
 				err = jencoder.Encode(entry)
 				fmt.Println(",")
