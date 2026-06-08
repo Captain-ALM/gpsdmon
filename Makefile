@@ -77,6 +77,7 @@ clean:
 	rm -r -f dist/
 
 deploy: build
+	sudo mkdir -p /usr/local/bin
 	sudo cp "${BIN}" /usr/local/bin
 	sudo cp "${CBIN}" /usr/local/bin
 	sudo cp "${BINP}" /usr/local/bin
