@@ -9,8 +9,9 @@ import (
 
 var EntryNil = errors.New("EntryNil")
 
-const entrySizeTPVExt = 48
-const TPVEntrySize = TPVPosEntrySize + entrySizeTPVExt
+// EntrySizeTPVExt is the extra length required by a TPVEntry over a TPVPosEntry
+const EntrySizeTPVExt = 48
+const TPVEntrySize = TPVPosEntrySize + EntrySizeTPVExt
 
 // SerializeTPV Serializes the data fields of the gpsd.TPVReport but not the metadata fields such as Device
 func SerializeTPV(r *gpsd.TPVReport, writer io.Writer) error {
@@ -18,7 +19,7 @@ func SerializeTPV(r *gpsd.TPVReport, writer io.Writer) error {
 		return EntryNil
 	}
 
-	dataLeft := entrySizeTPVExt
+	dataLeft := EntrySizeTPVExt
 	defer func() {
 		if dataLeft > 0 {
 			_, _ = writer.Write(make([]byte, dataLeft))
