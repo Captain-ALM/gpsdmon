@@ -5,9 +5,13 @@ import (
 	"errors"
 	"github.com/stratoberry/go-gpsd"
 	"io"
+	"time"
 )
 
-var EntryNil = errors.New("EntryNil")
+var ErrEntryNil = errors.New("EntryNil")
+var EntryNil = ErrEntryNil
+
+var GPSMinTime = time.Unix(315964800, 0)
 
 // EntrySizeTPVExt is the extra length required by a TPVEntry over a TPVPosEntry
 const EntrySizeTPVExt = 48
@@ -16,7 +20,7 @@ const TPVEntrySize = TPVPosEntrySize + EntrySizeTPVExt
 // SerializeTPV Serializes the data fields of the gpsd.TPVReport but not the metadata fields such as Device
 func SerializeTPV(r *gpsd.TPVReport, writer io.Writer) error {
 	if r == nil {
-		return EntryNil
+		return ErrEntryNil
 	}
 
 	dataLeft := EntrySizeTPVExt
@@ -134,4 +138,23 @@ func TPVEquals(r1 *gpsd.TPVReport, r2 *gpsd.TPVReport) bool {
 		r1.Speed == r2.Speed && r1.Climb == r2.Climb &&
 		r1.Epd == r2.Epd && r1.Eps == r2.Eps &&
 		r1.Epc == r2.Epc && r1.Eph == r2.Eph
+}
+
+// TPVToTPVPos returns a TPVPos only version of the passed gpsd.TPVReport
+func TPVToTPVPos(r *gpsd.TPVReport) *gpsd.TPVReport {
+	if r == nil {
+		return nil
+	}
+	return &gpsd.TPVReport{
+		Mode: r.Mode,
+		Time: r.Time,
+		Ept:  r.Ept,
+		Lat:  r.Lat,
+		Lon:  r.Lon,
+		Alt:  r.Alt,
+		Epx:  r.Epx,
+		Epy:  r.Epy,
+		Epv:  r.Epv,
+		Eph:  r.Eph,
+	}
 }

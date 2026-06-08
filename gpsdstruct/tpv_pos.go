@@ -12,7 +12,7 @@ const TPVPosEntrySize = 73
 // SerializeTPVPos Serializes the data fields, for position only and not speed or direction, of the gpsd.TPVReport but not the metadata fields such as Device
 func SerializeTPVPos(r *gpsd.TPVReport, writer io.Writer) error {
 	if r == nil {
-		return EntryNil
+		return ErrEntryNil
 	}
 
 	dataLeft := TPVPosEntrySize

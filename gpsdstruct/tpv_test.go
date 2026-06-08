@@ -200,3 +200,15 @@ func TestTPV(t *testing.T) {
 		assert.False(t, TPVEquals(&tStruct, r))
 	})
 }
+
+func TestTPVToTPVPos(t *testing.T) {
+	t.Run("Nil", func(t *testing.T) {
+		assert.Nil(t, TPVToTPVPos(nil))
+	})
+	t.Run("Example", func(t *testing.T) {
+		ntpv := TPVToTPVPos(&tStruct)
+		assert.NotNil(t, ntpv)
+		assert.False(t, TPVEquals(&tStruct, ntpv))
+		assert.True(t, TPVPosEquals(&tStruct, ntpv))
+	})
+}

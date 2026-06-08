@@ -208,6 +208,12 @@ func tpvFilter(r interface{}) {
 		}
 		return
 	}
+	if report.Time.Before(gpsdstruct.GPSMinTime) {
+		if os.Getenv("DEBUG") == "1" {
+			log.Println(interval, report, "Less Than GPS Time")
+		}
+		return
+	}
 	var err error = nil
 	if interval == 0 {
 		err = gpsdstruct.SerializeTPV(report, f)
