@@ -13,4 +13,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/stratoberry/go-gpsd => golang.captainalm.com/go-gpsd v1.3.2
+replace github.com/stratoberry/go-gpsd => golang.captainalm.com/go-gpsd v1.3.3
